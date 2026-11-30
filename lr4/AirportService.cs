@@ -1,9 +1,12 @@
-﻿namespace lr4;
+using Airport.SeatRules;
+using log4net;
 
-public class AirportService(TextWriter? logger = null)
+namespace lr4;
+
+public class AirportService
 {
     private readonly List<Ticket> tickets = [];
-    private readonly TextWriter log = logger ?? TextWriter.Null;
+    private static readonly ILog Log = LogManager.GetLogger(typeof(AirportService));
 
     public Ticket Issue(Passenger passenger, Flight flight, int seat,
         ServiceClass serviceClass, DateTime now)
@@ -17,7 +20,7 @@ public class AirportService(TextWriter? logger = null)
         EnsureSeat(flight, seat, serviceClass);
         var ticket = new Ticket(tickets.Count + 1, passenger, flight, seat, serviceClass);
         tickets.Add(ticket);
-        Log(ticket, "оформлен");
+        Log.Info($"Билет {ticket.Id} оформлен. Рейс {flight.Number}, место {seat}.");
         return ticket;
     }
 
@@ -30,7 +33,7 @@ public class AirportService(TextWriter? logger = null)
         EnsureSeat(ticket.Flight, seat, serviceClass, ticket.Id);
         ticket.Seat = seat;
         ticket.ServiceClass = serviceClass;
-        Log(ticket, "изменён");
+        Log.Info($"Билет {ticket.Id} изменён. Место {seat}, класс {serviceClass}.");
     }
 
     public FlightRegistration Register(int ticketId, string document, DateTime now)
@@ -46,7 +49,7 @@ public class AirportService(TextWriter? logger = null)
         var registration = new FlightRegistration(now, pass);
         ticket.Registration = registration;
         ticket.Status = TicketStatus.Registered;
-        Log(ticket, "зарегистрирован");
+        Log.Info($"Билет {ticket.Id} зарегистрирован. Посадочный талон выдан.");
         return registration;
     }
 
@@ -59,7 +62,7 @@ public class AirportService(TextWriter? logger = null)
         ticket.Status = TicketStatus.Cancelled;
         if (ticket.Registration is not null)
             ticket.Registration.IsActive = false;
-        Log(ticket, "отменён");
+        Log.Info($"Билет {ticket.Id} отменён. Место {ticket.Seat} освобождено.");
     }
 
     private Ticket Find(int id) => tickets.FirstOrDefault(t => t.Id == id)
@@ -74,14 +77,11 @@ public class AirportService(TextWriter? logger = null)
     private void EnsureSeat(Flight flight, int seat, ServiceClass serviceClass,
         int? exceptId = null)
     {
-        if (seat < 1 || seat > flight.Capacity || !Enum.IsDefined(serviceClass))
+        if (!SeatValidator.IsSeatInRange(seat, flight.Capacity) || !Enum.IsDefined(serviceClass))
             throw new ArgumentException("Некорректное место или класс обслуживания.");
         if (tickets.Any(t => t.Id != exceptId && t.Flight.Number == flight.Number &&
             t.Flight.Departure == flight.Departure && t.Seat == seat &&
             t.Status != TicketStatus.Cancelled))
             throw new InvalidOperationException("Место занято.");
     }
-
-    private void Log(Ticket ticket, string action) =>
-        log.WriteLine($"Билет {ticket.Id}: {action}.");
 }
