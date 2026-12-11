@@ -77,11 +77,15 @@ public class AirportService
     private void EnsureSeat(Flight flight, int seat, ServiceClass serviceClass,
         int? exceptId = null)
     {
-        if (!SeatValidator.IsSeatInRange(seat, flight.Capacity) || !Enum.IsDefined(serviceClass))
+        var occupiedSeats = tickets
+            .Where(t => t.Id != exceptId && t.Flight.Number == flight.Number &&
+                t.Flight.Departure == flight.Departure && t.Status != TicketStatus.Cancelled)
+            .Select(t => t.Seat);
+
+        var availability = SeatValidator.CheckAvailability(seat, flight.Capacity, occupiedSeats);
+        if (availability == SeatAvailability.InvalidNumber || !Enum.IsDefined(serviceClass))
             throw new ArgumentException("Некорректное место или класс обслуживания.");
-        if (tickets.Any(t => t.Id != exceptId && t.Flight.Number == flight.Number &&
-            t.Flight.Departure == flight.Departure && t.Seat == seat &&
-            t.Status != TicketStatus.Cancelled))
+        if (availability == SeatAvailability.Occupied)
             throw new InvalidOperationException("Место занято.");
     }
 }
