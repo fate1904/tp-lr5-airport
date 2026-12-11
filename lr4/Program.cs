@@ -1,4 +1,3 @@
-using System.Text;
 using log4net;
 using log4net.Config;
 
@@ -10,7 +9,6 @@ internal static class Program
 
     private static int Main()
     {
-        Console.OutputEncoding = Encoding.UTF8;
         var config = new FileInfo(Path.Combine(AppContext.BaseDirectory, "log4net.config"));
         XmlConfigurator.Configure(LogManager.GetRepository(), config);
         if (!LogManager.GetRepository().Configured)
